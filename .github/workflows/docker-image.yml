@@ -14,7 +14,6 @@ jobs:
       packages: write
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -67,5 +66,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+
+          outputs: >-
+            type=image,name=target,"annotation-index.org.opencontainers.image.description=Restoqit is a self-hosted companion for Grocy that helps you monitor inventory, manage grocery lists, shop, and restock with ease."
 
           platforms: linux/amd64,linux/arm64
