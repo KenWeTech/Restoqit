@@ -8,7 +8,7 @@
                     <span class="item-name"><%= item.product_name %></span>
                     <span class="item-detail">Currently <%= item.amount %> in stock</span>
                 </div>
-                 <% if (showActions) { %>
+                 <% if (showActions && shoppingLists.length) { %>
                     <div class="item-actions">
                         <select class="action-shopping-list">
                             <% shoppingLists.forEach(list => { %>
