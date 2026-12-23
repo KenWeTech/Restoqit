@@ -5,31 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Restoqit">
     <meta name="application-name" content="Restoqit">
     <meta name="theme-color" content="#3b5f21">
     <title>Restoqit - Offline</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=2.0.7">
     <link rel="icon" href="/assets/icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/assets/icon.png">
     <link rel="manifest" href="/manifest.json">
     <style>
-        body { display: flex; justify-content: center; align-items: center; height: 100vh; text-align: center; }
-        .offline-container { max-width: 400px; }
+        body { display: flex; justify-content: center; align-items: center; min-height: 100dvh; padding: 1rem; text-align: center; }
+        .offline-container { max-width: 400px; width:100%; overflow-wrap:anywhere; } .offline-container .btn { display:inline-block; margin:.25rem; }
     </style>
 </head>
 <body>
-    <div style="position: fixed; top: 0; left: 0; width: 100%; background-color: var(--sidebar-bg); z-index: 999; display: flex; justify-content: center; padding: 0.5rem 1rem; box-shadow: var(--shadow);">
-	<a href="/" class="home-logo">
-	<img src="/assets/logo.png" alt="Home" style="height: 3rem; filter: drop-shadow(0 0 15px rgba(0, 0, 0, 1));">
-	</a>
-	</div>
-	<div class="offline-container">
+    <div class="offline-container">
+        <img src="/assets/logo.png" alt="Restoqit" style="width:160px;max-width:80%">
         <h1>You are Offline</h1>
-        <p>Can't load new data from your Grocy server right now. Please check your internet connection.</p>
-        <p>Any pages you've already visited while online might be available.</p>
+        <p><%= locals.grocyUnavailable ? 'Restoqit is reachable, but Grocy is unavailable.' : 'Restoqit cannot be reached right now.' %></p>
+        <p>Previously saved pages and purchases may still be available. Connect to your server to refresh data or submit purchases.</p>
+        <p><a class="btn" href="/grocery-list">Grocery List</a> <a class="btn" href="/">Overview</a></p>
+        <p><a href="/settings">Settings (connection required)</a></p>
     </div>
+<script src="/js/main.js?v=2.0.7"></script>
 </body>
 </html>
-
