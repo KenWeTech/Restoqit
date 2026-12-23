@@ -144,7 +144,7 @@ Unsubmitted drafts and queues are stored in the browser, not synchronized betwee
 If you prefer to run the application directly without Docker using a release build:
 
 1. **Prerequisites:**
-   - [Node.js](https://nodejs.org/) (v18 or later)
+   - [Node.js](https://nodejs.org/) (v22 or later)
    - npm
 2. Download the latest release archive (`Restoqit-vX.X.X.zip`) from [Releases](https://github.com/KenWeTech/Restoqit/releases) and extract it.
 3. Open a terminal in the extracted `Restoqit` directory, copy `example.env` to `.env` and configure your settings.
