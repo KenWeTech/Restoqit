@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Restoqit">
     <meta name="application-name" content="Restoqit">
     <meta name="theme-color" content="#3b5f21">
     <title>Login - Restoqit</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/style.css?v=2.0.7">
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link rel="icon" href="/assets/icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/assets/icon.png">
@@ -22,9 +22,10 @@
 		<h2>Restoqit</h2>
 		<h3 id="random-phrase"></h3>
         <% if (error) { %>
-            <p class="error-message"><%= error %></p>
+            <p class="error-message" data-modal-message="error"><%= error %></p>
         <% } %>
         <form action="/login" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
             <div class="form-group">
                 <label for="username">Username</label>
                 <input type="text" id="username" name="username" required autocomplete="username">
@@ -36,8 +37,7 @@
             <button type="submit">Login</button>
         </form>
     </div>
-<script src="/js/main.js"></script>
-<script src="/js/login-phrase.js"></script>
+<script src="/js/main.js?v=2.0.7"></script>
+<script src="/js/login-phrase.js?v=2.0.7"></script>
 </body>
-
 </html>
