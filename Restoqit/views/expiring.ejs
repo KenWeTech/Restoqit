@@ -6,7 +6,7 @@
             <li>
                 <span class="item-name"><%= item.product_name %></span>
                 <span class="item-detail"><%= item.amount %> remaining</span>
-                <span class="item-date">Expires: <%= new Date(item.best_before_date).toLocaleDateString() %></span>
+                <span class="item-date">Expires: <%= locals.formatStockDate ? locals.formatStockDate(item.best_before_date) : String(item.best_before_date || '').slice(0,10) %></span>
             </li>
         <% }); %>
     <% } else { %>
