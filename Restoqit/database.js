@@ -14,7 +14,13 @@ if (!fs.existsSync(dbDirectory)) {
 
 const db = new sqlite3.Database(dbPath);
 
-db.run = promisify(db.run);
+const originalRun = db.run.bind(db);
+db.run = (sql, ...params) => new Promise((resolve, reject) => {
+    originalRun(sql, ...params, function (err) {
+        if (err) return reject(err);
+        resolve({ changes: this.changes, lastID: this.lastID });
+    });
+});
 db.get = promisify(db.get);
 db.all = promisify(db.all);
 
@@ -61,11 +67,13 @@ async function initializeDB() {
         await db.run(settingsTableSql);
         console.log('Tables checked/created successfully.');
 
+                                                  
         await addColumnIfNotExists('settings', 'weather_units', "TEXT DEFAULT 'metric'");
         await addColumnIfNotExists('settings', 'date_format', "TEXT DEFAULT 'YYYY-MM-DD'");
         await addColumnIfNotExists('settings', 'time_format', "TEXT DEFAULT 'HH:mm'");
         await addColumnIfNotExists('settings', 'enable_stock_actions', "BOOLEAN DEFAULT 0");
         await addColumnIfNotExists('settings', 'stock_actions_admin_only', "BOOLEAN DEFAULT 1");
+        await addColumnIfNotExists('settings', 'enable_shopping_mode', 'BOOLEAN NOT NULL DEFAULT 1');
 
         const row = await db.get("SELECT COUNT(id) as count FROM settings");
         if (row.count === 0) {
@@ -73,6 +81,14 @@ async function initializeDB() {
             console.log('Default settings row inserted.');
         }
 
+        await addColumnIfNotExists('users', 'grocery_list_access', 'TEXT DEFAULT NULL');
+        await addColumnIfNotExists('users', 'shopping_mode_allowed', 'BOOLEAN DEFAULT 0');
+        await addColumnIfNotExists('users', 'default_password_warning_suppressed', 'BOOLEAN NOT NULL DEFAULT 0');
+        await db.run(`CREATE TABLE IF NOT EXISTS shopping_purchases (
+            id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, target TEXT NOT NULL,
+            payload TEXT NOT NULL, state TEXT NOT NULL, message TEXT DEFAULT '',
+            result TEXT, list_plan TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )`);
         await createAdminUser();
 
     } catch (err) {
@@ -93,7 +109,7 @@ async function createAdminUser() {
             ************************************************************
             * Admin user created.
             * Username: ${adminUsername}
-            * Password: ${adminPassword}
+            * Password: Default password (change recommended)
             * PLEASE LOG IN AND CHANGE THE DEFAULT PASSWORD IMMEDIATELY!
             ************************************************************
             `);
