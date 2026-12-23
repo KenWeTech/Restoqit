@@ -3,8 +3,8 @@ const session = require('express-session');
 const bodyParser = require('body-parser');
 const path = require('path');
 const http = require('http');
-const bonjour = require('bonjour')();
-const { initializeDB } = require('./database.js'); 
+const crypto = require('node:crypto');
+const security = require('./services/security');
 
 require('dotenv').config();
 
@@ -14,19 +14,33 @@ const PORT = process.env.PORT || 8686;
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-app.set('trust proxy', 1);
+                                                                                    
+try {
+    app.set('trust proxy', security.trustProxyHops(process.env.TRUST_PROXY_HOPS, process.env.SECURE_COOKIE));
+} catch (error) {
+    console.error('[Configuration] ' + error.message);
+    process.exit(1);
+}
+const bonjour = require('bonjour')();
+const { initializeDB } = require('./database.js');
+app.disable('x-powered-by');
+app.use(security.responseHeaders);
+const configuredSecret = process.env.SESSION_SECRET;
+const sessionSecret = configuredSecret && configuredSecret.length >= 32 && configuredSecret !== 'a_very_secret_key_for_restoqit' ? configuredSecret : crypto.randomBytes(48).toString('hex');
+if (sessionSecret !== configuredSecret) console.warn('[Security] Set a strong SESSION_SECRET; using a random process-local secret.');
 
 app.locals.timezone = process.env.APP_TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone;
+try { new Intl.DateTimeFormat('en-US',{timeZone:app.locals.timezone}); } catch { console.warn('[Settings] Invalid APP_TIMEZONE; using system timezone.'); app.locals.timezone=Intl.DateTimeFormat().resolvedOptions().timeZone; }
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(bodyParser.urlencoded({ extended: true }));
-app.use(bodyParser.json());
+app.use(bodyParser.urlencoded({ extended: false, limit: '64kb', parameterLimit: 100 }));
+app.use(bodyParser.json({limit: '64kb'}));
 
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'a_very_secret_key_for_restoqit',
+    secret: sessionSecret,
     resave: false,
-    saveUninitialized: true,
-    cookie: { secure: process.env.SECURE_COOKIE === 'true' } 
+    saveUninitialized: false,
+    cookie: security.sessionCookieOptions(process.env.SECURE_COOKIE) 
 
 }));
 
@@ -43,6 +57,14 @@ async function startServer() {
 
         const routes = require('./routes/index.js');
         app.use('/', routes);
+        app.use((err, req, res, next) => {
+            if (res.headersSent) return next(err);
+            res.set('Cache-Control','no-store');
+            console.error('[Request error]', err.name);
+            const code = err.status === 413 ? 413 : err.status === 400 ? 400 : 500;
+            if (req.path.startsWith('/api/')) return res.status(code).json({error:'Request could not be completed.'});
+            res.status(code).render('request-error', {error:'Request could not be completed.'});
+        });
 
         serverInstance = http.createServer(app).listen(PORT, () => {
             console.log(`HTTP server running on port ${PORT}`);
