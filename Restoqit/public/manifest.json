@@ -1,7 +1,7 @@
 {
   "name": "Restoqit",
   "short_name": "Restoqit",
-  "description": "An app that shows a simple overview of things you might need to restock for your Grocy instance.",
+  "description": "A self-hosted companion for Grocy that helps you monitor inventory, manage grocery lists, shop, and restock with ease.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#c8e5b3",
@@ -13,5 +13,4 @@
       "type": "image/png"
     }
   ]
-
 }
