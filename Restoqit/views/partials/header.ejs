@@ -10,7 +10,9 @@
     <meta name="application-name" content="Restoqit">
     <meta name="theme-color" content="#3b5f21">
     <title>Restoqit</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <meta name="restoqit-scope" content="<%= locals.offlineScope || '' %>">
+    <meta name="restoqit-csrf" content="<%= locals.csrfToken || '' %>">
+    <link rel="stylesheet" href="/css/style.css?v=2.0.7">
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link rel="icon" href="/assets/icon.png" type="image/png">
     <link rel="apple-touch-icon" href="/assets/icon.png">
@@ -18,11 +20,15 @@
 </head>
 <body>
     <button id="menu-toggle" class="menu-toggle">☰</button>
+    
     <div style="position: fixed; top: 0; left: 0; width: 100%; box-sizing: border-box; background-color: var(--sidebar-bg); z-index: 999; display: flex; justify-content: center; align-items: center; padding: 0.5rem 1rem; box-shadow: var(--shadow);">
         <a href="/" class="home-logo" style="display: flex; align-items: center;">
             <img src="/assets/logo.png" alt="Home" style="height: 3rem; filter: drop-shadow(0 0 15px rgba(0, 0, 0, 1));">
         </a>
     </div>
+
     <div class="container">
         <%- include('nav') %>
         <main class="main-content">
+        <% if (locals.message) { %><p class="message <%= message.type %>" data-modal-message="<%= message.type %>"><%= message.text %></p><% } %>
+        <p id="offline-page-status" class="offline-status" role="status" hidden></p>

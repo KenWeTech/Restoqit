@@ -1,19 +1,22 @@
 <%- include('partials/header') %>
-<main class="main-content">
+
     <header class="page-header">
         <h1>Settings</h1>
     </header>
 
-    <% if (message) { %>
-        <div class="message <%= message.type %>">
-            <%= message.text %>
-        </div>
-    <% } %>
 
+
+    <% if (locals.showDefaultPasswordWarning) { %>
+        <form id="default-password-warning-form" action="/settings/user/suppress-default-password-warning" method="POST" hidden>
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+        </form>
+    <% } %>
     <div class="settings-grid">
+        <% if (locals.isAdmin) { %>
         <div class="settings-card">
             <h2>Grocy Settings</h2>
             <form action="/settings/grocy" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                 <div class="form-group">
                     <label for="grocy_url">Grocy URL</label>
                     <input type="text" id="grocy_url" name="grocy_url" value="<%= locals.settings.grocy_url || '' %>" required>
@@ -21,12 +24,12 @@
        
                 <div class="form-group">
                     <label for="grocy_api_key">Grocy API Key</label>
-                    <input type="text" id="grocy_api_key" name="grocy_api_key" value="<%= locals.settings.grocy_api_key || '' %>" required>
+                    <input type="password" autocomplete="off" id="grocy_api_key" name="grocy_api_key" value="<%= locals.settings.grocy_api_key || '' %>" required>
                 </div>
 
                 <div class="form-group">
                     <label for="check_interval">Overview Refresh Interval (seconds)</label>
-                    <input type="number" id="check_interval" name="check_interval" value="<%= locals.settings.check_interval || 300 %>">
+                    <input type="number" id="check_interval" name="check_interval" min="0" max="86400" value="<%= locals.settings.check_interval ?? 300 %>">
                     <small class="form-help">Set to 0 to disable auto-refresh.</small>
                 </div>
 
@@ -51,9 +54,10 @@
         <div class="settings-card">
             <h2>Weather & Display Settings</h2>
             <form action="/settings/weather" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                 <div class="form-group">
                     <label for="weather_api_key">OpenWeatherMap API Key</label>
-                    <input type="text" id="weather_api_key" name="weather_api_key" value="<%= locals.settings.weather_api_key || '' %>">
+                    <input type="password" autocomplete="off" id="weather_api_key" name="weather_api_key" value="<%= locals.settings.weather_api_key || '' %>">
                 </div>
 
                 <div class="form-group">
@@ -92,19 +96,20 @@
         <div class="settings-card">
             <h2>Grocy Write Access</h2>
             <p class="form-help" style="margin-bottom: 1.25rem; font-size: 0.9rem; line-height: 1.4;">
-                Controls whether Restoqit can modify data in your Grocy instance (such as adding items to shopping lists or marking stock as spoiled). Leave this disabled if you want to access Grocy strictly as a read-only.
+                Controls all Grocy writes, including Shopping Mode purchases. Turn off write access to use Restoqit in read-only mode.
             </p>
 
             <form action="/settings/stock-actions" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                 <div class="form-group checkbox-group">
                     <label class="checkbox-label" for="enable_stock_actions">
                         <input type="checkbox" id="enable_stock_actions" name="enable_stock_actions" <%= locals.settings.enable_stock_actions ? 'checked' : '' %>>
-                        <span>Enable interactive stock actions ("Add to List" / "Remove")</span>
+                        <span>Enable Grocy Write Access</span>
                     </label>
                 </div>
 
                 <div class="form-group">
-                    <label class="group-title">Action Permissions</label>
+                    <label class="group-title">Stock Action Permissions (Add to List / Remove)</label>
                     <div class="radio-group">
                         <label class="radio-label">
                             <input type="radio" name="stock_actions_admin_only" value="admin" <%= locals.settings.stock_actions_admin_only ? 'checked' : '' %>>
@@ -118,14 +123,44 @@
                 </div>
                 <button type="submit" class="btn btn-primary">Save Settings</button>
             </form>
+            <div class="shopping-settings-section">
+                <h3>Shopping Mode</h3>
+                <form action="/settings/shopping-mode" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                    <input type="hidden" name="csrf" value="<%= shoppingPermissionToken %>">
+                    <div class="form-group">
+                        <label class="checkbox-label mode-switch" for="enable_shopping_mode">
+                            <input type="checkbox" role="switch" id="enable_shopping_mode" name="enable_shopping_mode" <%= (locals.settings.enable_shopping_mode ?? 1) ? 'checked' : '' %>>
+                            <span>Enable Shopping Mode</span>
+                        </label>
+                        <small class="form-help">Requires Grocy Write Access. Disabling Shopping Mode or write access retains saved purchases.</small>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Shopping Mode</button>
+                </form>
+                <h3>Shopping Mode Permissions</h3>
+                <p class="form-help">Admins have access when Shopping Mode and Grocy Write Access are enabled. Allow individual non-admin users below without granting other stock actions.</p>
+                <% const shoppers = users.filter(user => !user.isAdmin); %>
+                <% if (!shoppers.length) { %><p class="form-help">No non-admin accounts.</p><% } %>
+                <div class="shopping-access-list">
+                    <% shoppers.forEach(user => { %>
+                    <form action="/settings/shopping-access" method="POST" class="shopping-permission">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                        <input type="hidden" name="csrf" value="<%= shoppingPermissionToken %>">
+                        <input type="hidden" name="user_id" value="<%= user.id %>">
+                        <label class="mode-switch"><input type="checkbox" role="switch" name="allowed" <%= user.shopping_mode_allowed ? 'checked' : '' %> aria-label="Shopping Mode access for <%= user.username %>"><span><%= user.username %></span></label>
+                        <button type="submit" class="btn">Save</button>
+                    </form>
+                    <% }); %>
+                </div>
+            </div>
         </div>
 
-        <% if (locals.isAdmin) { %>
             <div class="settings-card">
                 <h2>User Management</h2>
                 
                 <h3>Add New User</h3>
                 <form action="/settings/user/add" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                     <div class="form-group">
                         <label for="new_username">Username</label>
                         <input type="text" id="new_username" name="username" required autocomplete="username">
@@ -147,21 +182,48 @@
                 <ul class="user-list">
                     <% users.forEach(user => { %>
                         <li class="user-item">
-                            <span class="user-name"><%= user.username %></span>
+                            <span class="user-name"><%= user.username %><% if (user.isAdmin) { %> (Admin)<% } %></span>
                             <% if (user.username !== 'admin') { %>
-                                <form action="/settings/user/delete/<%= user.id %>" method="POST" class="inline-form">
+                                <form action="/settings/user/delete/<%= user.id %>" method="POST" class="inline-form" data-confirm="Delete this user account?">
+                                    <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                                     <button type="submit" class="btn btn-delete">Delete</button>
                                 </form>
                             <% } %>
                         </li>
                     <% }); %>
                 </ul>
+                <h3 class="subsection-title">Grocery List Permissions</h3>
+                <p>Administrators always have access to all grocery lists.</p>
+                <% users.filter(user=>!user.isAdmin).forEach(user=>{ const policy=locals.listPolicy(user); %>
+                <form class="list-access-form" action="/settings/user/list-access" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                    <input type="hidden" name="user_id" value="<%= user.id %>">
+                    <input type="hidden" name="target" value="<%= locals.listAccessTarget %>">
+                    <input type="hidden" name="list_ids" value="">
+                    <h4><%= user.username %></h4>
+                    <label class="form-group">Grocery list access
+                        <select name="mode" class="list-access-mode">
+                            <% [['all','All grocery lists'],['selected','Selected grocery lists'],['none','No grocery list access']].forEach(([value,name])=>{ %>
+                            <option value="<%= value %>" <%= policy.mode===value?'selected':'' %>><%= name %></option>
+                            <% }); %>
+                        </select>
+                    </label>
+                    <div class="list-access-options" <%= policy.mode==='selected'?'':'hidden' %>>
+                        <% if (!locals.listAccessAvailable) { %><p>Grocy lists unavailable. Existing selections are retained until saved with valid lists.</p><% } %>
+                        <% shoppingLists.forEach(list=>{ %>
+                        <label class="checkbox-label"><input type="checkbox" value="<%= list.id %>" <%= policy.ids.includes(Number(list.id))?'checked':'' %>><span><%= list.name %></span></label>
+                        <% }); %>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Save Permissions</button>
+                </form>
+                <% }); %>
             </div>
         <% } %>
 
         <div class="settings-card">
             <h2>Change Password</h2>
             <form action="/settings/user/change-password" method="POST">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
                 <div class="visually-hidden">
                     <label for="username">Username</label>
                     <input type="text" id="username" name="username" value="<%= locals.currentUser.username %>" autocomplete="username">
@@ -182,72 +244,5 @@
             </form>
         </div>
     </div>
-</main>
-<%- include('partials/footer') %>                    </select>
-                </div>
-                <button type="submit" class="btn">Save Display Settings</button>
-            </form>
-        </div>
 
-        <% if (locals.isAdmin) { %>
-        <div class="settings-section">
-            <h2>User Management</h2>
-            <h3>Add New User</h3>
-            <form action="/settings/user/add" method="POST">
-                <div class="form-group">
-                    <label for="new_username">Username</label>
-                    <input type="text" id="new_username" name="username" required autocomplete="username">
-                </div>
-                <div class="form-group">
-                    <label for="new_password">Password</label>
-                    <input type="password" id="new_password" name="password" required autocomplete="new-password">
-                </div>
-                <div class="form-group">
-                    <label>
-                        <input type="checkbox" name="isAdmin" value="true"> Make Admin
-                    </label>
-                </div>
-                <button type="submit" class="btn">Add User</button>
-            </form>
-
-            <h3>Delete User</h3>
-            <ul class="user-list">
-                <% users.forEach(user => { %>
-                    <li>
-                        <span><%= user.username %></span>
-                        <% if (user.username !== 'admin') { %>
-                            <form action="/settings/user/delete/<%= user.id %>" method="POST" style="display:inline;">
-                                <button type="submit" class="btn btn-delete">Delete</button>
-                            </form>
-                        <% } %>
-                    </li>
-                <% }); %>
-            </ul>
-        </div>
-        <% } %>
-
-        <div class="settings-section">
-            <h2>Change Password</h2>
-            <form action="/settings/user/change-password" method="POST">
-				<div style="position: absolute; left: -9999px;">
-				  <label for="username">Username</label>
-				  <input type="text" id="username" name="username" value="<%= locals.currentUser.username %>" autocomplete="username">
-				</div>
-                <div class="form-group">
-                    <label for="current_password">Current Password</label>
-                    <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
-                </div>
-                <div class="form-group">
-                    <label for="new_password">New Password</label>
-                    <input type="password" id="new_password" name="new_password" required autocomplete="new-password">
-                </div>
-                <div class="form-group">
-                    <label for="confirm_password">Confirm New Password</label>
-                    <input type="password" id="confirm_password" name="confirm_password" required autocomplete="new-password">
-                </div>
-                <button type="submit" class="btn">Change Password</button>
-            </form>
-        </div>
-    </div>
-</main>
 <%- include('partials/footer') %>

@@ -1,5 +1,59 @@
 document.addEventListener('DOMContentLoaded', () => {
 
+                                                                                              
+    const modalQueue = [];
+    let dialog;
+    function showNext() {
+        if (!modalQueue.length || dialog?.open) return;
+        const item = modalQueue.shift();
+        if (!dialog) {
+            dialog = document.createElement('dialog'); dialog.className='shopping-dialog app-dialog';
+            dialog.setAttribute('aria-labelledby','app-dialog-title');
+            dialog.innerHTML='<h2 id="app-dialog-title"></h2><p class="app-dialog-text"></p><div class="shopping-actions"><button type="button" class="shopping-secondary" data-cancel>Cancel</button><button type="button" class="shopping-secondary" data-extra hidden></button><button type="button" data-ok>OK</button></div>';
+            document.body.append(dialog);
+        }
+        dialog.querySelector('h2').textContent=item.title;
+        dialog.querySelector('p').textContent=item.text;
+        const cancel=dialog.querySelector('[data-cancel]'), ok=dialog.querySelector('[data-ok]');
+        const extra=dialog.querySelector('[data-extra]');
+        cancel.hidden=!item.confirm; cancel.textContent=item.options.cancelLabel || 'Cancel';
+        ok.textContent=item.options.okLabel || (item.confirm?'Confirm':'OK');
+        extra.hidden=!item.options.extraLabel; extra.textContent=item.options.extraLabel || '';
+        extra.onclick=()=>dialog.close('extra');
+        dialog.returnValue='';
+        cancel.onclick=()=>dialog.close('cancel'); ok.onclick=()=>dialog.close('ok');
+        dialog.onclose=()=>{item.resolve(dialog.returnValue==='extra' ? 'extra' : dialog.returnValue==='ok');showNext();};
+        dialog.showModal(); (item.confirm?cancel:ok).focus();
+    }
+    window.restoDialog = (title,text,confirm=false,options={}) => new Promise(resolve=>{modalQueue.push({title,text,confirm,options,resolve});showNext();});
+    for (const msg of document.querySelectorAll('[data-modal-message]')) {
+        const text=msg.textContent.trim(); msg.hidden=true;
+        if (!document.querySelector('meta[name="restoqit-offline"]')) window.restoDialog(msg.dataset.modalMessage==='error'?'Error':'Success',text);
+    }
+    const defaultWarningForm = document.getElementById('default-password-warning-form');
+    if (defaultWarningForm) {
+        window.restoDialog('Default administrator password',
+            'The default administrator password is still in use. We recommend changing it, especially before exposing Restoqit to other networks. Dismissing this warning does not make the account more secure.',
+            true, {cancelLabel:'Not now', extraLabel:"Don't show again", okLabel:'Change password'})
+            .then(result=>{
+                if (result === 'extra') defaultWarningForm.requestSubmit();
+                else if (result === true) document.getElementById('current_password')?.focus();
+            });
+    }
+    let validationDialogOpen=false;
+    document.addEventListener('invalid', event=>{
+        event.preventDefault();
+        if (validationDialogOpen) return;
+        validationDialogOpen=true;
+        const field=event.target;
+        window.restoDialog('Check your input',field.validationMessage).then(()=>{validationDialogOpen=false;field.focus();});
+    },true);
+    document.addEventListener('submit', async event=>{
+        const form=event.target;
+        if (!form.dataset.confirm || form.dataset.confirmed==='1') return;
+        event.preventDefault();
+        if (await window.restoDialog('Confirm',form.dataset.confirm,true)) {form.dataset.confirmed='1';form.requestSubmit();delete form.dataset.confirmed;}
+    });
     const menuToggle = document.getElementById('menu-toggle');
     const sidebar = document.querySelector('.sidebar');
     const mainContent = document.querySelector('.main-content');
@@ -25,6 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const options = (timeZone && timeZone.trim()) ? { timeZone: timeZone.trim() } : {};
 
+                                                                  
             const parts = new Intl.DateTimeFormat('en-US', {
                 year: 'numeric',
                 month: '2-digit',
@@ -58,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (timeFormat === 'hh:mm AM/PM') {
                 timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, ...options });
             } else {
-                timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, ...options });
+                timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...options });
             }
 
             clockElement.textContent = `${dateString} | ${timeString}`;
@@ -67,14 +122,60 @@ document.addEventListener('DOMContentLoaded', () => {
         setInterval(updateClock, 1000);
     }
 
-    if (window.location.pathname === '/') {
-        if (typeof checkInterval !== 'undefined' && checkInterval > 0) {
+    const offlineSnapshot = document.querySelector('meta[name="restoqit-offline"]');
+    const offlineNotice = document.getElementById('offline-page-status');
+    if (location.pathname === '/logout' && document.querySelector('.offline-container')) {
+        const notice = document.querySelector('.offline-container p');
+        if (notice) notice.textContent = 'Saved page copies cleared. Reconnect to finish signing out of the server. Your purchase drafts remain saved on this device.';
+    }
+    if (offlineSnapshot && offlineNotice && location.pathname !== '/grocery-list') {
+        const saved = new Date(offlineSnapshot.content);
+        offlineNotice.textContent = 'Offline · Saved ' + (Number.isNaN(saved.getTime()) ? 'previously' : saved.toLocaleString()) + '. Reconnect to refresh.';
+        offlineNotice.hidden = false;
+    }
+    if (offlineSnapshot) {
+        document.querySelectorAll('.btn-add-list,.btn-remove-spoiled').forEach(b => { b.disabled = true; b.title = 'Reconnect to change stock'; });
+        if (location.pathname !== '/grocery-list') window.addEventListener('online', () => location.reload());
+    }
+    if (window.location.pathname === '/' && !offlineSnapshot) {
+        const checkInterval=Number(document.querySelector('[data-check-interval]')?.dataset.checkInterval ?? 0);
+        if (checkInterval > 0) {
             setTimeout(() => {
                 window.location.reload();
             }, checkInterval);
         }
     }
 
+                                                                                              
+    const pageScope=document.querySelector('meta[name="restoqit-scope"]')?.content;
+    if(pageScope && location.pathname!=='/grocery-list') {
+        let probing=false;
+        async function checkAccess(){
+            if(probing || navigator.onLine===false)return;
+            probing=true;
+            try {
+                const r=await fetch('/api/offline/status',{cache:'no-store',signal:typeof AbortSignal.timeout==='function'?AbortSignal.timeout(8000):undefined});
+                const changed=r.status===401 || (r.ok && (await r.json()).scope!==pageScope);
+                if(changed){try{navigator.serviceWorker?.controller?.postMessage({type:'CLEAR_PRIVATE'});}catch{}location.reload();}
+            }catch{}finally{probing=false;}
+        }
+        window.addEventListener('online',checkAccess);
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAccess();});
+        window.addEventListener('pageshow',checkAccess);
+        setInterval(()=>{if(!document.hidden)checkAccess();},15000);
+    }
+    for(const form of document.querySelectorAll('.list-access-form')) {
+        const mode=form.querySelector('[name="mode"]'), options=form.querySelector('.list-access-options');
+        const refresh=()=>{options.hidden=mode.value!=='selected';};
+        mode.addEventListener('change',refresh);refresh();
+        form.addEventListener('submit',e=>{
+            const checked=[...options.querySelectorAll('input:checked')].map(x=>x.value);
+            if(mode.value==='selected'&&!checked.length){e.preventDefault();window.restoDialog('Grocery list permissions','Select at least one grocery list, or choose No grocery list access.');return;}
+            form.querySelector('[name="list_ids"]').value=checked.join(',');
+        });
+    }
+
+                                            
     function escapeHtml(str) {
         return String(str ?? '')
             .replace(/&/g, '&amp;')
@@ -83,147 +184,64 @@ document.addEventListener('DOMContentLoaded', () => {
             .replace(/"/g, '&quot;');
     }
 
-    const selectElement = document.getElementById('shopping-list-select');
-    const listItemsContainer = document.getElementById('grocery-list-items');
-    const noItemsMessage = document.getElementById('no-items-message');
-
-    if (selectElement && listItemsContainer) {
-
-        const renderList = (items) => {
-            listItemsContainer.innerHTML = '';
-            if (Array.isArray(items) && items.length > 0) {
-                if (noItemsMessage) noItemsMessage.classList.add('hidden');
-                items.forEach(item => {
-                    const li = document.createElement('li');
-                    li.classList.add('grocery-item');
-
-                    if (item.id) li.dataset.id = item.id;
-                    if (item.product_id) li.dataset.productId = item.product_id;
-                    li.dataset.amount = item.amount || 1;
-
-                    const name = item.note || item.product_name || 'Unknown Item';
-                    const amount = item.amount || 1;
-
-                    li.innerHTML = `
-                        <div class="item-info">
-                            <span class="item-name">${escapeHtml(name)}</span>
-                            <span class="item-detail">Quantity: ${escapeHtml(amount.toString())}</span>
-                        </div>
-                    `;
-                    if (item.tapped) {
-                        li.classList.add('tapped');
-                    }
-                    listItemsContainer.appendChild(li);
-                });
-            } else {
-                if (noItemsMessage) noItemsMessage.classList.remove('hidden');
-                listItemsContainer.innerHTML = '';
-            }
-        };
-
-        async function fetchListAndRender(listId) {
-            if (!listId) return;
-
-            listItemsContainer.innerHTML = '<p>Loading list...</p>';
-            if (noItemsMessage) noItemsMessage.classList.add('hidden');
-
-            try {
-                const response = await fetch(`/api/grocery-list-items?list_id=${listId}`);
-                if (!response.ok) {
-                    throw new Error('Failed to fetch list items');
-                }
-                const data = await response.json();
-                const rawItems = Array.isArray(data.groceryList) ? data.groceryList : [];
-
-                const savedTapped = JSON.parse(localStorage.getItem(`tapped-list-${listId}`)) || {};
-
-                const listData = rawItems.map(item => ({
-                    ...item,
-                    tapped: !!savedTapped[item.id]
-                }));
-
-                renderList(listData);
-            } catch (error) {
-                console.error('Error fetching list:', error);
-                listItemsContainer.innerHTML = '<p>Error loading list. Please try again.</p>';
-            }
-        }
-
-        listItemsContainer.addEventListener('click', (event) => {
-            const clickedItem = event.target.closest('li.grocery-item');
-            if (clickedItem) {
-                clickedItem.classList.toggle('tapped');
-
-                const listId = selectElement.value;
-                const itemId = clickedItem.dataset.id;
-
-                if (listId && itemId) {
-                    const savedTapped = JSON.parse(localStorage.getItem(`tapped-list-${listId}`)) || {};
-                    savedTapped[itemId] = clickedItem.classList.contains('tapped');
-                    localStorage.setItem(`tapped-list-${listId}`, JSON.stringify(savedTapped));
-                }
-            }
-        });
-
-        selectElement.addEventListener('change', (event) => {
-            const selectedListId = event.target.value;
-            localStorage.setItem('selectedListId', selectedListId);
-            fetchListAndRender(selectedListId);
-        });
-
-        const storedListId = localStorage.getItem('selectedListId');
-        if (storedListId && selectElement.querySelector(`option[value="${storedListId}"]`)) {
-            selectElement.value = storedListId;
-        } else if (selectElement.options.length > 0) {
-            selectElement.value = selectElement.options[0].value;
-        }
-
-        if (selectElement.value) {
-            fetchListAndRender(selectElement.value);
-        }
-    }
-
     const toggleButton = document.getElementById('dark-mode-toggle');
     const body = document.body;
-    const currentTheme = localStorage.getItem('theme');
+    let currentTheme; try {currentTheme=localStorage.getItem('theme');} catch {}
 
+                                                            
     const updateToggleUI = () => {
         if (!toggleButton) return;
         const isDark = body.classList.contains('dark-mode');
-
+                                                     
         toggleButton.textContent = isDark ? '☀️' : '🌙';
     };
 
+                                      
     if (currentTheme === 'dark-mode' || currentTheme === 'dark') {
         body.classList.add('dark-mode');
     }
 
+                                                         
     updateToggleUI();
 
+                          
     if (toggleButton) {
         toggleButton.addEventListener('click', (e) => {
             e.preventDefault();
             body.classList.toggle('dark-mode');
-
+            
             const isDark = body.classList.contains('dark-mode');
-            localStorage.setItem('theme', isDark ? 'dark-mode' : 'light');
+            try {localStorage.setItem('theme', isDark ? 'dark-mode' : 'light');} catch {}
 
+                                                           
             updateToggleUI();
         });
     }
 
-    if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/service-worker.js')
-            .then(registration => {
-                console.log('Service Worker registered: ', registration);
-            })
-            .catch(registrationError => {
-                console.log('Service Worker registration failed: ', registrationError);
-            });
-        });
+                                                                                                                
+    let worker; try { if(window.self===window.top)worker=navigator.serviceWorker; } catch {}
+    if (worker) {
+        const register = async () => {
+            try {
+                const prepare = () => {
+                    if (offlineSnapshot || !['/','/grocery-list','/expired','/expiring','/low-stock'].includes(location.pathname) || !worker.controller) return;
+                    const channel = new MessageChannel();
+                    channel.port1.onmessage = () => { channel.port1.close(); window.dispatchEvent(new Event('restoqit-offline-prepared')); };
+                    worker.controller.postMessage({type:'PREPARE_PAGE'}, [channel.port2]);
+                };
+                worker.addEventListener('controllerchange', prepare);
+                const registration = await worker.register('/service-worker.js', {updateViaCache:'none'});
+                await worker.ready;
+                if (!offlineSnapshot && ['/','/grocery-list','/expired','/expiring','/low-stock'].includes(location.pathname)) {
+                    prepare();
+                }
+                if (location.pathname === '/login') (worker.controller || registration.active)?.postMessage({type:'CLEAR_PRIVATE'});
+            } catch (error) { console.log('Service Worker registration failed:', error); }
+        };
+        if (document.readyState === 'complete') register(); else window.addEventListener('load', register, {once:true});
     }
 
+                                      
     async function handleStockAction(e) {
     const button = e.target;
     if (!button.classList.contains('btn-add-list') && !button.classList.contains('btn-remove-spoiled')) {
@@ -231,8 +249,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const li = button.closest('li');
-    const { productId, stockId, amount } = li.dataset;
-
+    const { productId, stockId, stockBatch, amount } = li.dataset;
+    
     let endpoint = '';
     let body = {};
 
@@ -241,21 +259,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const selectedListId = select ? select.value : null;
 
         if (!selectedListId) {
-            alert('Please select a list.');
+            await window.restoDialog('Select a list','Please select a list.');
             return;
         }
-
+        
         endpoint = '/api/stock/add-to-list';
         body = { productId, listId: selectedListId };
 
     } else if (button.classList.contains('btn-remove-spoiled')) {
-        const confirmed = confirm('Are you sure you want to remove this item? This will mark it as spoiled and remove it from your stock.');
+        button.disabled=true;
+        const confirmed = await window.restoDialog('Remove spoiled item','Are you sure you want to mark this item as spoiled and remove it from stock?',true);
+        button.disabled=false;
         if (!confirmed) {
             return;
         }
 
         endpoint = '/api/stock/remove-spoiled';
-        body = { productId, stockId, amount };
+        body = { productId, stockId, stockBatch, amount };
     }
 
     try {
@@ -266,33 +286,36 @@ document.addEventListener('DOMContentLoaded', () => {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'X-Restoqit-CSRF': document.querySelector('meta[name="restoqit-csrf"]')?.content || ''
             },
             body: JSON.stringify(body)
         });
 
         if (response.ok) {
             if (button.classList.contains('btn-add-list')) {
-
-                if (body.listId) {
-                    localStorage.removeItem(`grocery-list-${body.listId}`);
-                }
+                                                                                        
+                                                                                            
                 button.textContent = 'Added!';
+                window.restoDialog('Success','Item added to the shopping list.');
                 setTimeout(() => {
                     button.textContent = 'Add to List';
                     button.disabled = false;
                 }, 2000);
             } else {
-
+                                        
+                window.restoDialog('Success','Item marked as spoiled.');
                 li.style.opacity = '0';
                 setTimeout(() => li.remove(), 300);
             }
         } else {
-            throw new Error('Action failed');
+            const result=await response.json().catch(()=>({}));
+            throw new Error(result.error || 'Action could not be confirmed. Check Grocy before retrying.');
         }
 
     } catch (error) {
         console.error('Error performing stock action:', error);
+        window.restoDialog('Stock action failed',error.message || 'Check Grocy before retrying.');
         button.textContent = 'Error!';
         button.style.backgroundColor = 'var(--expired-color)';
         setTimeout(() => {
@@ -307,6 +330,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 }
 
+                                       
     document.getElementById('expired-list')?.addEventListener('click', handleStockAction);
     document.getElementById('expiring-list')?.addEventListener('click', handleStockAction);
     document.getElementById('low-stock-list')?.addEventListener('click', handleStockAction);

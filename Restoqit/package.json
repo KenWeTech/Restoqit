@@ -1,7 +1,7 @@
 {
   "name": "Restoqit",
-  "version": "1.6.0",
-  "description": "An app that shows a simple overview of things you might need to restock for your Grocy instance.",
+  "version": "2.0.7",
+  "description": "A self-hosted companion for Grocy that helps you monitor inventory, manage grocery lists, shop, and restock with ease.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -24,4 +24,3 @@
     "sqlite3": "^5.1.7"
   }
 }
-

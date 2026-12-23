@@ -4,19 +4,24 @@
 
 # Restoqit
 
-**A self-hosted app that shows you a simple overview of things you might need to restock for your [Grocy](https://grocy.info/) instance.**
+**Monitor it. Shop for it. Restock it.**
 
-Restoqit provides a clean, responsive PWA dashboard that connects to your Grocy server. It's designed to give you a quick, mobile-friendly overview of your inventory's status, focusing on what needs your attention now.
+Restoqit is a self-hosted companion app for [Grocy](https://grocy.info/) that makes managing your inventory and grocery shopping easier.
+
+Get a quick overview of expired, expiring and low-stock items, manage your grocery lists, and restock your inventory directly as you shop. Shopping Mode allows you to record purchases across multiple stores and import them into Grocy individually or in batches.
+
+With an easy to use interface, offline shopping support, customizable settings and user-specific permissions, Restoqit brings your Grocy inventory management experience to your desktop and mobile devices.
 
 ## Features
 
-- **At-a-Glance Overview:** Main dashboard shows a summary of items that are expired, expiring soon, low in stock, and on your grocery list.
-- **Detailed Views:** Separate pages for Expired, Expiring Soon, Low Stock, and Grocery Lists.
-- **Interactive Stock Actions (Optional):** Add low stock or expired items directly to a selected shopping list, or mark items as spoiled to remove them from both Grocy and the expired page. 
-- **PWA Ready:** Installable on mobile and desktop for a native-app experience with offline viewing of the last data you loaded.
-- **Interactive Grocery List:** Tap items to visually mark them off as you shop.
-- **Secure & Self-Hosted:** Your data stays on your network.
-- **Customizable:** Features settings for your Grocy connection, write access permissions, weather display, date/time formats, and a dark mode.
+- **At-a-Glance Overview:** View expired, expiring soon and low-stock items alongside your grocery list.
+- **Detailed Views:** Separate pages for Expired, Expiring Soon, Low Stock and Grocery Lists.
+- **Interactive Grocery Lists:** Tap items to check them off as you shop, without changing Grocy inventory.
+- **Shopping Mode:** Enter purchased quantities, unit or total prices, stores, storage locations and best-before dates. Queue purchases across multiple stores and submit them individually or in batches. Partial purchases can leave the remaining quantity on the list.
+- **Interactive Stock Actions (Optional):** Add low-stock or expired items to an available shopping list, or mark expired stock as spoiled.
+- **User Permissions:** Admins can control Shopping Mode access and assign all, selected or no grocery lists to individual users. Grocy write access is optional.
+- **PWA & Offline Shopping:** Install on supported mobile and desktop browsers, view saved data, and record purchases offline after preparing your lists while connected. Submit them when your server is reachable again.
+- **Self-Hosted & Customizable:** Keep your inventory connection on your own server, with light/dark themes, weather, date/time formats and flexible deployment options.
 
 ### Screenshots
 
@@ -42,45 +47,36 @@ Mobile view in both modes
 
 ## Getting Started (Docker Recommended)
 
-This is the simplest method to get Restoqit running in minutes.
+1. **Create a `docker-compose.yml` file:**
 
-1. **Create a `docker-compose.yml` file:** Create a new file named `docker-compose.yml` and paste the following content into it:
-   
-``` yaml
-   services:
-     restoqit:
-       image: ghcr.io/kenwetech/restoqit:latest
-       container_name: restoqit
-       restart: unless-stopped
-       # To enable mDNS discovery, uncomment the 'network_mode: "host"' line below.
-       # When using host mode, you must also comment out the 'ports' section below.
-       # network_mode: "host"
-       ports:
-         - "8686:8686"
-       # Pass environment variables from your .env file
-       env_file:
-         - ./.env
-       volumes:
-         - ./restoqit_data:/app/data
-
-   volumes:
-     restoqit_data:
-
+```yaml
+services:
+  restoqit:
+    image: ghcr.io/kenwetech/restoqit:latest
+    container_name: restoqit
+    restart: unless-stopped
+    # To enable mDNS discovery, uncomment the line below where host networking is supported.
+    # When using host mode, comment out the ports section.
+    # network_mode: "host"
+    ports:
+      - "8686:8686"
+    env_file:
+      - ./.env
+    volumes:
+      - ./restoqit_data:/app/data
 ```
 
-_Note: A `restoqit_data` folder will be created in the same directory to store the database, ensuring your settings and users persist._
+The `restoqit_data` folder stores your database, preserving settings, accounts and recorded purchase transactions across container updates.
 
-2.  **Create a `.env` file:** Create a new file named `.env` in the same directory as your `docker-compose.yml` file and configure your application's environment variables.
-    
-    Code snippet
-    
-    ```
+2. **Create a `.env` file** in the same directory:
+
+    ```dotenv
     # The port the application will listen on.
     # Default is 8686 if not specified.
     PORT=8686
     
     # The secret key used to sign the session cookie.
-    # IMPORTANT: Change this to a long, random, and unique string for production.
+    # IMPORTANT: Change this to a long, random, and unique string for production. (see below)
     SESSION_SECRET="a_very_secret_key_for_restoqit"
     
     # Set to 'true' if your application is being served over HTTPS.
@@ -94,47 +90,54 @@ _Note: A `restoqit_data` folder will be created in the same directory to store t
     #APP_TIMEZONE=
     
     ```
-    
-    _Note: The Grocy and weather API keys are not set here. They are configured in the application's settings page after the container is running._
+
+Generate a session secret with `openssl rand -hex 48` or `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` and paste the output into `SESSION_SECRET`. Keep this secret private. Grocy and weather API keys are configured in Settings, not in `.env`.
 
 3.  **Start the container:** Open a terminal in the same directory as your `docker-compose.yml` file and run:
-    
-    Bash
-    
-    ```
-    docker-compose up -d
-    
-    ```
-    
-4.  **Access Restoqit:** Open your browser and navigate to `http://localhost:8686`. If your network supports mDNS, you may also be able to use `http://restoqit.local:8686`.
+
+```bash
+docker compose up -d
+```
+
+4. **Access Restoqit:** Open `http://localhost:8686`, or `http://restoqit.local:8686` if your network and container networking support mDNS. For access from other devices, use the server address.
 
 ## First-Time Setup
 
-Upon first launch, you will be prompted to log in.
+- **Default Username:** `admin`
+- **Default Password:** `password`
 
--   **Default Username:**  `admin`
-    
--   **Default Password:**  `password`
-    
-**IMPORTANT:** Immediately after logging in, go to the **Settings** page to configure the application. It is highly recommended that you change the default admin password.
+Change the default administrator password in Settings before exposing Restoqit to other networks. The warning can be dismissed or suppressed, but doing so does not change the password.
 
-You must configure:
+Configure the following in Settings:
 
-1.  **Grocy URL:** The full URL to your Grocy instance (e.g., `http://192.168.1.50:9283`).
-  
-2.  **Grocy API Key:** Your API key generated within Grocy.
-  
-3.  **Default Grocery List:** Select the list that will be displayed on the overview page for quick access. _Note: The options will populate automatically after your Grocy URL and API key are saved and correct._  
+1. **Grocy URL:** The full URL to your Grocy instance (e.g., `http://192.168.1.50:9283`).
+2. **Grocy API Key:** Your API key generated within Grocy.
+3. **Default Grocery List:** Select the list displayed on the Overview. Save the Grocy connection first to load available lists. Restricted users see an authorized list instead if the default is not assigned to them.
 
 ### Optional Settings
 
-After setting up your Grocy connection, you can further customize your dashboard by configuring the following optional features on the settings page:
+- **Grocy Write Access:** Enable write access to allow inventory or shopping-list changes. The existing stock actions can be restricted to admins only or enabled for all users. Shopping Mode has its own global switch and individual non-admin permissions. Turning off write access disables both kinds of writes.
+- **Grocery List Permissions:** Under User Management, assign all grocery lists, selected grocery lists or no grocery list access to individual non-admin accounts. Administrators always have access to all lists. These permissions apply even with write access disabled.
+- **Weather API Settings:** Enter an OpenWeatherMap API key and your location (e.g., New York, NY, USA).
+- **Display Settings:** Customize weather units, date/time formats and automatic refresh.
 
--   **Grocy Write Access:** Control whether Restoqit can modify data in your Grocy instance. Enable `Interactive Stock Actions` to unlock "Add to List" and "Remove (Spoil)" buttons for items. You can restrict these actions to Admins only. Leave this disabled if you want access to your Grocy to remain read-only.   
-    
--   **Weather API Settings:** Enter an OpenWeatherMap API key and your location to display local weather on the dashboard. For the best results, use the format: **City, State, Country** (e.g., New York, NY, USA).  
-    
--   **Display Settings:** Customize the weather metric, date, and time formats to your preference.
+## Shopping Mode
+
+Enable Grocy Write Access and Shopping Mode in Settings. Grant Shopping Mode to any non-admin accounts that need it; they do not need to be administrators.
+
+On the Grocery List page, switch on Shopping Mode, choose your current store and open an item to record what you bought. Adjust its quantity, price, store, location and dates as needed. Save purchase details to the queue or submit immediately. Review the queue to submit selected purchases across one or more stores. Change stores at any time without changing previously saved purchases.
+
+Reopen an item to edit or clear its saved purchase details. Turning Shopping Mode off or closing the purchase form does not discard saved information. If a purchase response is interrupted, check Grocy before resolving its status; do not blindly retry an uncertain stock transaction.
+
+### Offline use
+
+Install Restoqit as a PWA using HTTPS (or localhost for local testing). While connected, open Grocery List and allow it to reach **Offline ready**. Available lists and purchase information are saved on that device. You can continue recording and reviewing purchases when your server is unreachable, including after reopening the prepared PWA. Reconnect and explicitly submit when ready.
+
+Unsubmitted drafts and queues are stored in the browser, not synchronized between devices. Clearing site data can erase them. Offline data reflects the last authorized snapshot; changes to account permissions take effect when the device reconnects. Purchases cannot be submitted without current server authorization.
+
+### HTTPS
+
+`TRUST_PROXY_HOPS` is an optional advanced setting (default 0 for HTTP, 1 for HTTPS behind a single proxy); configure it to match your actual network path.
 
 ## Manual Installation (Alternative)
 
@@ -143,19 +146,13 @@ If you prefer to run the application directly without Docker using a release bui
 1. **Prerequisites:**
    - [Node.js](https://nodejs.org/) (v18 or later)
    - npm
+2. Download the latest release archive (`Restoqit-vX.X.X.zip`) from [Releases](https://github.com/KenWeTech/Restoqit/releases) and extract it.
+3. Open a terminal in the extracted `Restoqit` directory, copy `example.env` to `.env` and configure your settings.
+4. Install dependencies and start:
 
-2. **Download and extract the latest release:**
-   - Go to [Releases](https://github.com/KenWeTech/Restoqit/releases) and download the latest release archive (`Restoqit-vX.X.X.zip`).
-   - Extract the contents and navigate to the project directory in your terminal:
-     ```bash
-     cd Restoqit
-     ```
+```bash
+npm install
+npm start
+```
 
-3. **Install dependencies and run:**
-   ```bash
-   npm install
-   npm start
-    
-    ```
-    
-    The application will be available at `http://localhost:8686` or `http://restoqit.local:8686`.
+The application will be available at `http://localhost:8686` or `http://restoqit.local:8686` where mDNS is supported.

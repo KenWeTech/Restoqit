@@ -1,20 +1,74 @@
 <%- include('partials/header') %>
-<header class="page-header">
-    <div class="page-header-container">
+<header class="page-header grocery-header">
+    <div class="page-header-container grocery-header-container">
         <h1>Grocery List</h1>
-        <select id="shopping-list-select" class="list-select-dropdown">
+        <select id="shopping-list-select" class="list-select-dropdown" aria-label="Shopping list" data-default="<%= defaultShoppingListId %>">
             <% if (shoppingLists && shoppingLists.length > 0) { %>
                 <% shoppingLists.forEach(list => { %>
                     <option value="<%= list.id %>"><%= list.name %></option>
                 <% }); %>
             <% } else { %>
-                <option value="">No lists found</option>
+                <option value="">No grocery lists available</option>
             <% } %>
         </select>
     </div>
 </header>
+<section id="shopping-controls" class="shopping-controls" data-user="<%= shoppingUserId %>" data-target="<%= shoppingTarget %>" data-allowed="<%= shoppingAllowed ? '1' : '0' %>">
+    <% if (shoppingAllowed) { %>
+    <div class="shopping-bar shopping-mode-row">
+        <label class="shopping-switch mode-switch"><input type="checkbox" role="switch" id="shopping-mode"><span>Shopping Mode</span></label>
+        <span id="shopping-count" aria-live="polite"></span>
+    </div>
+    <div id="shopping-panel" hidden>
+        <div class="shopping-bar shopping-store-row"><label for="shopping-store">Current store</label><select id="shopping-store"><option value="">Not specified</option></select></div>
+        <div class="shopping-bar" id="shopping-awake-row" hidden><label class="shopping-check"><input type="checkbox" id="shopping-awake"> Keep screen awake</label></div>
+        <div class="shopping-bar shopping-panel-actions"><button type="button" id="shopping-review" class="btn">Review purchases</button><button type="button" id="shopping-history" class="btn shopping-secondary">Purchase history</button></div>
+        <p id="shopping-status" role="status" hidden></p>
+    </div>
+    <% } %>
+</section>
 <div class="item-list-container">
     <ul id="grocery-list-items" class="item-list grocery-list"></ul>
     <p id="no-items-message" class="hidden">The list is empty. Go add something in Grocy!</p>
 </div>
+<p id="grocery-offline-status" class="grocery-offline-status" role="status" hidden></p>
+<% if (shoppingAllowed) { %>
+<dialog id="purchase-dialog" class="shopping-dialog" aria-labelledby="purchase-title">
+    <form id="purchase-form">
+        <div class="shopping-dialog-header"><h2 id="purchase-title">Purchase item</h2><button type="button" class="shopping-secondary shopping-dialog-close" data-close="purchase-dialog" aria-label="Close">✕</button></div>
+        <div class="shopping-dialog-body">
+        <label id="purchase-saved-choice" hidden>Purchase entry<select id="purchase-saved-entry"></select></label>
+        <p id="purchase-request"></p>
+        <p id="purchase-last-price" hidden></p>
+        <div class="shopping-fields">
+            <label>Purchased quantity<input id="purchase-quantity" type="number" min="0.000000001" step="any" required></label>
+            <label>Quantity unit<select id="purchase-unit" required></select></label>
+            <label>Price<input id="purchase-price" type="number" min="0" step="any" placeholder="Optional"></label>
+            <label>Price type<select id="purchase-price-type"><option value="unit">Per selected unit</option><option value="total">Total price</option></select></label>
+            <label>Store<select id="purchase-store"></select></label>
+            <label>Storage location<select id="purchase-location" required></select></label>
+            <label>Purchased date<input id="purchase-date" type="date" required></label>
+            <label>Best before<input id="purchase-expiry" type="date" required></label>
+            <label class="shopping-check"><input id="purchase-never" type="checkbox"><span>Never expires</span></label>
+        </div>
+        <label class="shopping-check"><input id="purchase-clear" type="checkbox"><span>Remove any remaining requested quantity</span></label>
+        <p id="purchase-preview" aria-live="polite"></p>
+        <p id="purchase-error" role="alert" hidden></p>
+        </div>
+        <div class="shopping-actions shopping-dialog-footer"><button type="submit" id="purchase-queue" value="queue">Add to Purchase Queue</button><button type="submit" id="purchase-submit-now" value="now" class="shopping-secondary">Submit Now</button><button type="button" id="purchase-clear-details" class="shopping-secondary">Clear purchase details</button><button type="button" data-close="purchase-dialog" class="shopping-secondary">Close</button></div>
+    </form>
+</dialog>
+<dialog id="queue-dialog" class="shopping-dialog" aria-labelledby="queue-title">
+    <div class="shopping-dialog-header"><h2 id="queue-title">Review purchases</h2><button type="button" data-close="queue-dialog" class="shopping-secondary shopping-dialog-close" aria-label="Close">✕</button></div>
+    <div class="shopping-dialog-body">
+    <p id="queue-summary" aria-live="polite"></p>
+    <div id="queue-actions" class="shopping-bar"><label><input type="checkbox" id="queue-all"> Select all</label><button type="button" id="queue-remove" class="shopping-secondary">Remove selected</button></div>
+    <div id="queue-items"></div>
+    <p id="queue-status" role="status" hidden></p>
+    </div>
+    <div class="shopping-actions shopping-dialog-footer"><button type="button" id="queue-submit">Submit selected purchases</button><button type="button" data-close="queue-dialog" class="shopping-secondary">Close</button></div>
+</dialog>
+<dialog id="shopping-confirm" class="shopping-dialog" aria-labelledby="shopping-confirm-title"><h2 id="shopping-confirm-title">Confirm</h2><p id="shopping-confirm-text"></p><div class="shopping-actions"><button type="button" id="shopping-confirm-yes">Confirm</button><button type="button" data-close="shopping-confirm" class="shopping-secondary">Cancel</button></div></dialog>
+<% } %>
+<script src="/js/grocery.js?v=2.0.7" defer></script>
 <%- include('partials/footer') %>
