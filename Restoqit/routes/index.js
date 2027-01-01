@@ -366,9 +366,8 @@ router.post('/settings/grocy', isAuthenticated, isAdmin, async (req, res) => {
     } catch (err) {
         console.error('Grocy settings save error:', err.message);
         req.session.message = { type: 'error', text: 'Failed to save Grocy settings.' };
-    } finally {
-        res.redirect('/settings');
     }
+    res.redirect('/settings');
 });
 
 router.post('/settings/weather', isAuthenticated, isAdmin, async (req, res) => {
@@ -389,9 +388,8 @@ router.post('/settings/weather', isAuthenticated, isAdmin, async (req, res) => {
     } catch (err) {
         req.session.message = { type: 'error', text: 'Failed to save Weather settings.' };
         console.error('Database update failed:', err.message);
-    } finally {
-        res.redirect('/settings');
     }
+    res.redirect('/settings');
 });
 
 router.post('/settings/stock-actions', isAuthenticated, isAdmin, async (req, res) => {
@@ -408,9 +406,8 @@ router.post('/settings/stock-actions', isAuthenticated, isAdmin, async (req, res
     } catch (err) {
         console.error('Stock action settings save error:', err.message);
         req.session.message = { type: 'error', text: 'Failed to save stock action settings.' };
-    } finally {
-        res.redirect('/settings');
     }
+    res.redirect('/settings');
 });
 
 router.post('/settings/user/list-access', isAuthenticated, isAdmin, async (req,res) => {
@@ -445,9 +442,8 @@ router.post('/settings/user/add', isAuthenticated, isAdmin, async (req, res) => 
         req.session.message = { type: 'success', text: `User '${username}' created successfully!` };
     } catch (err) {
         req.session.message = { type: 'error', text: 'Username already exists.' };
-    } finally {
-        res.redirect('/settings');
     }
+    res.redirect('/settings');
 });
 
 router.post('/settings/user/delete/:id', isAuthenticated, isAdmin, async (req, res) => {
@@ -475,9 +471,8 @@ router.post('/settings/user/delete/:id', isAuthenticated, isAdmin, async (req, r
         }
     } catch (err) {
         req.session.message = { type: 'error', text: 'Error deleting user.' };
-    } finally {
-        res.redirect('/settings');
     }
+    res.redirect('/settings');
 });
 
                                                                                              
@@ -507,6 +502,10 @@ router.post('/settings/user/change-password', isAuthenticated, async (req, res) 
 
     try {
         const user = await db.get("SELECT * FROM users WHERE id = ?", [req.session.userId]);
+        if (!user) {
+            req.session.message = { type: 'error', text: 'An error occurred. Please try again.' };
+            return res.redirect('/settings');
+        }
         const match = await bcrypt.compare(current_password, user.password);
 
         if (!match) {
@@ -522,9 +521,8 @@ router.post('/settings/user/change-password', isAuthenticated, async (req, res) 
     } catch (err) {
         console.error('Password change error:', err.message);
         req.session.message = { type: 'error', text: 'An error occurred. Please try again.' };
-    } finally {
-        res.redirect('/settings');
     }
+    res.redirect('/settings');
 });
 
 
